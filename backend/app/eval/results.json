@@ -1,0 +1,427 @@
+{
+  "jobs": {
+    "backend_engineer": {
+      "human_scores": {
+        "strong_backend": 3,
+        "partial_backend": 1,
+        "strong_frontend": 0,
+        "strong_data": 1,
+        "partial_frontend": 0,
+        "irrelevant_ops": 0
+      },
+      "model_scores": {
+        "strong_backend": 0.7997,
+        "partial_backend": 0.4903,
+        "strong_frontend": 0.3954,
+        "strong_data": 0.4267,
+        "partial_frontend": 0.2792,
+        "irrelevant_ops": 0.2185
+      },
+      "human_ranking": [
+        "strong_backend",
+        "partial_backend",
+        "strong_data",
+        "irrelevant_ops",
+        "partial_frontend",
+        "strong_frontend"
+      ],
+      "model_ranking": [
+        "strong_backend",
+        "partial_backend",
+        "strong_data",
+        "strong_frontend",
+        "partial_frontend",
+        "irrelevant_ops"
+      ],
+      "spearman_rho": 0.9258,
+      "pairwise_accuracy": 1.0,
+      "pairs_compared": 11,
+      "pairs_correct": 11.0
+    },
+    "frontend_engineer": {
+      "human_scores": {
+        "strong_backend": 0,
+        "partial_backend": 0,
+        "strong_frontend": 3,
+        "strong_data": 0,
+        "partial_frontend": 2,
+        "irrelevant_ops": 0
+      },
+      "model_scores": {
+        "strong_backend": 0.4428,
+        "partial_backend": 0.4006,
+        "strong_frontend": 0.7266,
+        "strong_data": 0.2447,
+        "partial_frontend": 0.6291,
+        "irrelevant_ops": 0.2431
+      },
+      "human_ranking": [
+        "strong_frontend",
+        "partial_frontend",
+        "irrelevant_ops",
+        "partial_backend",
+        "strong_backend",
+        "strong_data"
+      ],
+      "model_ranking": [
+        "strong_frontend",
+        "partial_frontend",
+        "strong_backend",
+        "partial_backend",
+        "strong_data",
+        "irrelevant_ops"
+      ],
+      "spearman_rho": 0.8452,
+      "pairwise_accuracy": 1.0,
+      "pairs_compared": 9,
+      "pairs_correct": 9.0
+    },
+    "data_analyst": {
+      "human_scores": {
+        "strong_backend": 1,
+        "partial_backend": 1,
+        "strong_frontend": 0,
+        "strong_data": 3,
+        "partial_frontend": 0,
+        "irrelevant_ops": 0
+      },
+      "model_scores": {
+        "strong_backend": 0.4481,
+        "partial_backend": 0.4624,
+        "strong_frontend": 0.3034,
+        "strong_data": 0.7835,
+        "partial_frontend": 0.3489,
+        "irrelevant_ops": 0.4127
+      },
+      "human_ranking": [
+        "strong_data",
+        "partial_backend",
+        "strong_backend",
+        "irrelevant_ops",
+        "partial_frontend",
+        "strong_frontend"
+      ],
+      "model_ranking": [
+        "strong_data",
+        "partial_backend",
+        "strong_backend",
+        "irrelevant_ops",
+        "partial_frontend",
+        "strong_frontend"
+      ],
+      "spearman_rho": 0.9258,
+      "pairwise_accuracy": 1.0,
+      "pairs_compared": 11,
+      "pairs_correct": 11.0
+    }
+  },
+  "candidates": {
+    "strong_backend": "Strong Backend",
+    "partial_backend": "Partial Backend",
+    "strong_frontend": "Strong Frontend",
+    "strong_data": "Strong Data Analyst",
+    "partial_frontend": "Partial Frontend",
+    "irrelevant_ops": "Irrelevant (Operations)"
+  },
+  "pair_scores": {
+    "backend_engineer": {
+      "strong_backend": {
+        "match_score": 0.7997,
+        "skill_gap": [],
+        "extracted_skills": [
+          "Docker",
+          "Fastapi",
+          "Git",
+          "PostgreSQL",
+          "Python",
+          "REST API",
+          "Redis",
+          "Sql"
+        ],
+        "matched_requirements": 9,
+        "total_requirements": 9
+      },
+      "partial_backend": {
+        "match_score": 0.4903,
+        "skill_gap": [
+          "docker",
+          "fastapi",
+          "postgresql",
+          "redis",
+          "rest api"
+        ],
+        "extracted_skills": [
+          "Django",
+          "Git",
+          "Python",
+          "Sql"
+        ],
+        "matched_requirements": 1,
+        "total_requirements": 9
+      },
+      "strong_frontend": {
+        "match_score": 0.3954,
+        "skill_gap": [
+          "docker",
+          "fastapi",
+          "postgresql",
+          "python",
+          "redis"
+        ],
+        "extracted_skills": [
+          "Git",
+          "Javascript",
+          "REST API",
+          "React",
+          "Typescript"
+        ],
+        "matched_requirements": 1,
+        "total_requirements": 9
+      },
+      "strong_data": {
+        "match_score": 0.4267,
+        "skill_gap": [
+          "docker",
+          "fastapi",
+          "redis",
+          "rest api"
+        ],
+        "extracted_skills": [
+          "Numpy",
+          "Pandas",
+          "PostgreSQL",
+          "Python",
+          "Sql"
+        ],
+        "matched_requirements": 2,
+        "total_requirements": 9
+      },
+      "partial_frontend": {
+        "match_score": 0.2792,
+        "skill_gap": [
+          "docker",
+          "fastapi",
+          "postgresql",
+          "python",
+          "redis",
+          "rest api"
+        ],
+        "extracted_skills": [
+          "Javascript",
+          "React",
+          "Typescript"
+        ],
+        "matched_requirements": 0,
+        "total_requirements": 9
+      },
+      "irrelevant_ops": {
+        "match_score": 0.2185,
+        "skill_gap": [
+          "docker",
+          "fastapi",
+          "postgresql",
+          "python",
+          "redis",
+          "rest api"
+        ],
+        "extracted_skills": [],
+        "matched_requirements": 0,
+        "total_requirements": 9
+      }
+    },
+    "frontend_engineer": {
+      "strong_backend": {
+        "match_score": 0.4428,
+        "skill_gap": [
+          "javascript",
+          "react",
+          "typescript"
+        ],
+        "extracted_skills": [
+          "Docker",
+          "Fastapi",
+          "Git",
+          "PostgreSQL",
+          "Python",
+          "REST API",
+          "Redis",
+          "Sql"
+        ],
+        "matched_requirements": 2,
+        "total_requirements": 7
+      },
+      "partial_backend": {
+        "match_score": 0.4006,
+        "skill_gap": [
+          "javascript",
+          "react",
+          "rest api",
+          "typescript"
+        ],
+        "extracted_skills": [
+          "Django",
+          "Git",
+          "Python",
+          "Sql"
+        ],
+        "matched_requirements": 0,
+        "total_requirements": 7
+      },
+      "strong_frontend": {
+        "match_score": 0.7266,
+        "skill_gap": [],
+        "extracted_skills": [
+          "Git",
+          "Javascript",
+          "REST API",
+          "React",
+          "Typescript"
+        ],
+        "matched_requirements": 7,
+        "total_requirements": 7
+      },
+      "strong_data": {
+        "match_score": 0.2447,
+        "skill_gap": [
+          "javascript",
+          "react",
+          "rest api",
+          "typescript"
+        ],
+        "extracted_skills": [
+          "Numpy",
+          "Pandas",
+          "PostgreSQL",
+          "Python",
+          "Sql"
+        ],
+        "matched_requirements": 0,
+        "total_requirements": 7
+      },
+      "partial_frontend": {
+        "match_score": 0.6291,
+        "skill_gap": [
+          "rest api"
+        ],
+        "extracted_skills": [
+          "Javascript",
+          "React",
+          "Typescript"
+        ],
+        "matched_requirements": 4,
+        "total_requirements": 7
+      },
+      "irrelevant_ops": {
+        "match_score": 0.2431,
+        "skill_gap": [
+          "javascript",
+          "react",
+          "rest api",
+          "typescript"
+        ],
+        "extracted_skills": [],
+        "matched_requirements": 0,
+        "total_requirements": 7
+      }
+    },
+    "data_analyst": {
+      "strong_backend": {
+        "match_score": 0.4481,
+        "skill_gap": [
+          "pandas"
+        ],
+        "extracted_skills": [
+          "Docker",
+          "Fastapi",
+          "Git",
+          "PostgreSQL",
+          "Python",
+          "REST API",
+          "Redis",
+          "Sql"
+        ],
+        "matched_requirements": 4,
+        "total_requirements": 7
+      },
+      "partial_backend": {
+        "match_score": 0.4624,
+        "skill_gap": [
+          "pandas",
+          "postgresql"
+        ],
+        "extracted_skills": [
+          "Django",
+          "Git",
+          "Python",
+          "Sql"
+        ],
+        "matched_requirements": 3,
+        "total_requirements": 7
+      },
+      "strong_frontend": {
+        "match_score": 0.3034,
+        "skill_gap": [
+          "pandas",
+          "postgresql",
+          "python",
+          "sql"
+        ],
+        "extracted_skills": [
+          "Git",
+          "Javascript",
+          "REST API",
+          "React",
+          "Typescript"
+        ],
+        "matched_requirements": 0,
+        "total_requirements": 7
+      },
+      "strong_data": {
+        "match_score": 0.7835,
+        "skill_gap": [],
+        "extracted_skills": [
+          "Numpy",
+          "Pandas",
+          "PostgreSQL",
+          "Python",
+          "Sql"
+        ],
+        "matched_requirements": 7,
+        "total_requirements": 7
+      },
+      "partial_frontend": {
+        "match_score": 0.3489,
+        "skill_gap": [
+          "pandas",
+          "postgresql",
+          "python",
+          "sql"
+        ],
+        "extracted_skills": [
+          "Javascript",
+          "React",
+          "Typescript"
+        ],
+        "matched_requirements": 0,
+        "total_requirements": 7
+      },
+      "irrelevant_ops": {
+        "match_score": 0.4127,
+        "skill_gap": [
+          "pandas",
+          "postgresql",
+          "python",
+          "sql"
+        ],
+        "extracted_skills": [],
+        "matched_requirements": 0,
+        "total_requirements": 7
+      }
+    }
+  },
+  "aggregate": {
+    "mean_spearman_rho": 0.8989,
+    "mean_pairwise_accuracy": 1.0,
+    "jobs_evaluated": 3
+  }
+}
