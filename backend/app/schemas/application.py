@@ -6,6 +6,15 @@ import uuid
 from app.models.application import ApplicationStatus
 
 
+class RequirementMatch(BaseModel):
+    """Explainable-scoring entry: one job requirement and its evidence."""
+    requirement: str
+    source: str = "description"  # "required_skill" | "description"
+    resume_excerpt: Optional[str] = None
+    similarity: float = 0.0
+    status: str = "gap"  # "matched" | "gap"
+
+
 class ApplicationBase(BaseModel):
     job_id: uuid.UUID
 
@@ -26,6 +35,7 @@ class ApplicationResponse(BaseModel):
     extracted_skills: list[str] = Field(default_factory=list)
     match_score: Optional[float] = None
     skill_gap: list[str] = Field(default_factory=list)
+    requirement_matches: list[RequirementMatch] = Field(default_factory=list)
     status: ApplicationStatus
     created_at: datetime
     updated_at: datetime
@@ -42,6 +52,7 @@ class RecruiterApplicationResponse(BaseModel):
     extracted_skills: list[str] = Field(default_factory=list)
     match_score: Optional[float] = None
     skill_gap: list[str] = Field(default_factory=list)
+    requirement_matches: list[RequirementMatch] = Field(default_factory=list)
     status: ApplicationStatus
     created_at: datetime
     candidate_name: Optional[str] = None

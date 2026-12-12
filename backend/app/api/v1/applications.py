@@ -80,6 +80,7 @@ async def apply_to_job(
     match_result = await compute_match_score(application.id, db)
     application.match_score = match_result["match_score"]
     application.skill_gap = match_result["skill_gap"]
+    application.requirement_matches = match_result.get("requirement_matches", [])
     await db.commit()
     await db.refresh(application)
 

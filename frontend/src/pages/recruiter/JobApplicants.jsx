@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import api from '../../api/client'
 import ScoreBadge from '../../components/ScoreBadge'
+import ScoreExplanation from '../../components/ScoreExplanation'
 
 export default function JobApplicants() {
   const { id } = useParams()
@@ -53,6 +54,7 @@ export default function JobApplicants() {
               {(a.skill_gap || []).length > 0 && (
                 <p className="muted">Missing: {(a.skill_gap || []).join(', ')}</p>
               )}
+              <ScoreExplanation matches={a.requirement_matches} />
               <div className="row">
                 <button onClick={() => setStatus(a.id, 'shortlisted')}>Shortlist</button>
                 <button onClick={() => setStatus(a.id, 'rejected')}>Reject</button>

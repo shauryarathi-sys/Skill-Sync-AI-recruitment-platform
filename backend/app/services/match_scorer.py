@@ -1,11 +1,11 @@
+import re
 from sentence_transformers import SentenceTransformer
 import numpy as np
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
-from typing import Dict, List
+from typing import Dict, List, Optional, Sequence
 import asyncio
-from functools import lru_cache
 
 from app.models.job import Job
 from app.models.application import Application
@@ -14,6 +14,15 @@ from app.core.config import settings
 
 # Load model once at module level
 _model = None
+
+# A requirement counts as "matched" when its closest resume sentence
+# reaches this cosine similarity (embeddings are L2-normalized, so a
+# plain dot product is the cosine similarity).
+MATCH_THRESHOLD = 0.50
+
+MAX_SENTENCE_LEN = 300
+MIN_SENTENCE_LEN = 15
+MAX_EXCERPT_LEN = 220
 
 
 def get_model() -> SentenceTransformer:
@@ -41,10 +50,177 @@ def compute_skill_gap(job_skills: List[str], resume_skills: List[str]) -> List[s
     return sorted(list(missing))
 
 
+def _truncate(text: str, max_len: int) -> str:
+    text = text.strip()
+    if len(text) <= max_len:
+        return text
+    cut = text[:max_len].rsplit(" ", 1)[0].strip()
+    return cut if cut else text[:max_len]
+
+
+def split_into_sentences(text: str, min_len: int = MIN_SENTENCE_LEN,
+                         max_len: int = MAX_SENTENCE_LEN) -> List[str]:
+    """
+    Split free text (resume or job description) into sentence-like chunks.
+
+    Handles the shapes resume text actually comes in: newline-separated
+    lines, bullet lists (cleaned to spaces), and long comma/semicolon
+    packed skill blocks (split on ';' when a chunk is very long).
+    Order-preserving deduplication.
+    """
+    if not text:
+        return []
+
+    # Normalise bullet separators to sentence boundaries.
+    text = re.sub(r"[•·▪◦]", ". ", text)
+
+    chunks: List[str] = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        parts = re.split(r"(?<=[.!?])\s+", line)
+        for part in parts:
+            part = part.strip(" \t-–—*")
+            if len(part) > 240:
+                # Long packed segment (often a skills block): split on ';'
+                for sub in part.split(";"):
+                    sub = sub.strip()
+                    if sub:
+                        chunks.append(sub)
+            elif part:
+                chunks.append(part)
+
+    seen = set()
+    result: List[str] = []
+    for chunk in chunks:
+        cleaned = re.sub(r"\s+", " ", chunk).strip()
+        if len(cleaned) < min_len:
+            continue
+        key = cleaned.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        result.append(_truncate(cleaned, max_len))
+    return result
+
+
+def build_requirements(description: str, required_skills: Sequence[str]) -> List[Dict]:
+    """
+    Build the list of job requirements to explain: every required skill
+    plus every sentence of the job description, deduplicated.
+    """
+    requirements: List[Dict] = []
+    seen = set()
+
+    for skill in required_skills or []:
+        text = (skill or "").strip()
+        if not text:
+            continue
+        key = text.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        requirements.append({"text": _truncate(text, MAX_SENTENCE_LEN), "source": "required_skill"})
+
+    for sentence in split_into_sentences(description or "", min_len=25):
+        key = sentence.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        requirements.append({"text": sentence, "source": "description"})
+
+    return requirements
+
+
+def _normalize_rows(matrix: np.ndarray) -> np.ndarray:
+    if matrix.size == 0:
+        return matrix
+    norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+    norms[norms == 0] = 1.0
+    return matrix / norms
+
+
+def compute_requirement_matches(
+    resume_sentences: Sequence[str],
+    requirements: Sequence[Dict],
+    resume_embeddings: Optional[np.ndarray],
+    requirement_embeddings: Optional[np.ndarray],
+    extracted_skills: Optional[Sequence[str]] = None,
+    resume_text: str = "",
+    threshold: float = MATCH_THRESHOLD,
+) -> List[Dict]:
+    """
+    For each job requirement, find the most similar resume sentence.
+
+    Pure function (no model loading): embeddings in, explanation dicts out.
+    A required skill also counts as matched when it is literally present
+    in the extracted skills / resume text, even if the embedding
+    similarity of a one-word skill against a long sentence is modest.
+
+    Returns dicts: {requirement, source, resume_excerpt, similarity, status}
+    where status is "matched" or "gap" and resume_excerpt is None for gaps.
+    """
+    extracted_lower = {s.lower().strip() for s in (extracted_skills or [])}
+    resume_lower = (resume_text or "").lower()
+
+    def skill_present(skill: str) -> bool:
+        s = skill.lower().strip()
+        if s in extracted_lower:
+            return True
+        return re.search(r"\b" + re.escape(s) + r"\b", resume_lower) is not None
+
+    has_embeddings = (
+        resume_embeddings is not None
+        and requirement_embeddings is not None
+        and len(resume_sentences) > 0
+        and len(requirements) > 0
+        and np.asarray(resume_embeddings).size > 0
+        and np.asarray(requirement_embeddings).size > 0
+    )
+
+    matches: List[Dict] = []
+    if has_embeddings:
+        resume_matrix = _normalize_rows(np.asarray(resume_embeddings, dtype=float))
+        req_matrix = _normalize_rows(np.asarray(requirement_embeddings, dtype=float))
+        # (num_requirements x num_resume_sentences) cosine similarities
+        similarity_matrix = req_matrix @ resume_matrix.T
+        best_indexes = np.argmax(similarity_matrix, axis=1)
+        best_sims = similarity_matrix[np.arange(len(requirements)), best_indexes]
+    else:
+        best_indexes = []
+        best_sims = []
+
+    for i, req in enumerate(requirements):
+        if has_embeddings:
+            similarity = float(max(-1.0, min(1.0, best_sims[i])))
+            best_sentence = resume_sentences[int(best_indexes[i])]
+        else:
+            similarity = 0.0
+            best_sentence = None
+
+        matched = similarity >= threshold
+        if req.get("source") == "required_skill" and skill_present(req["text"]):
+            matched = True
+
+        matches.append({
+            "requirement": req["text"],
+            "source": req.get("source", "description"),
+            "resume_excerpt": _truncate(best_sentence, MAX_EXCERPT_LEN) if (matched and best_sentence) else None,
+            "similarity": round(similarity, 4),
+            "status": "matched" if matched else "gap",
+        })
+
+    return matches
+
+
 async def compute_match_score(application_id: str, db: AsyncSession) -> Dict:
     """
     Compute semantic match score between resume and job description.
-    Returns dict with match_score (0-1) and skill_gap.
+
+    The overall match_score keeps its original meaning (full-text cosine
+    similarity). Additionally returns requirement_matches: an explainable
+    breakdown mapping each job requirement to its closest resume sentence.
     """
     # Fetch application with job
     result = await db.execute(
@@ -64,28 +240,49 @@ async def compute_match_score(application_id: str, db: AsyncSession) -> Dict:
     resume_text = application.resume_text or ""
     job_text = f"{job.title}. {job.description}. Required skills: {', '.join(job.required_skills)}"
 
-    if not resume_text.strip() or not job_text.strip():
-        return {"match_score": 0.0, "skill_gap": job.required_skills}
+    skill_gap = compute_skill_gap(job.required_skills, application.extracted_skills)
 
-    # Compute embeddings (run in thread pool to avoid blocking)
+    if not resume_text.strip() or not job_text.strip():
+        return {"match_score": 0.0, "skill_gap": skill_gap, "requirement_matches": []}
+
+    # Build explanation inputs
+    resume_sentences = split_into_sentences(resume_text)
+    requirements = build_requirements(job.description, job.required_skills)
+
+    # Encode everything in ONE batch: [full resume, full job, *resume sentences, *requirements]
     model = get_model()
+    texts_to_encode = (
+        [resume_text, job_text]
+        + list(resume_sentences)
+        + [r["text"] for r in requirements]
+    )
 
     def encode_texts():
-        return model.encode([resume_text, job_text], convert_to_numpy=True, normalize_embeddings=True)
+        return model.encode(texts_to_encode, convert_to_numpy=True, normalize_embeddings=True)
 
     embeddings = await asyncio.get_event_loop().run_in_executor(None, encode_texts)
-    resume_embedding, job_embedding = embeddings[0], embeddings[1]
+    embeddings = np.asarray(embeddings)
 
-    # Compute similarity
-    match_score = compute_cosine_similarity(resume_embedding, job_embedding)
-
-    # Clamp to [0, 1]
+    # Overall score (unchanged semantics)
+    match_score = compute_cosine_similarity(embeddings[0], embeddings[1])
     match_score = max(0.0, min(1.0, match_score))
 
-    # Compute skill gap
-    skill_gap = compute_skill_gap(job.required_skills, application.extracted_skills)
+    # Explanation matrices
+    offset = 2
+    resume_embeddings = embeddings[offset:offset + len(resume_sentences)]
+    requirement_embeddings = embeddings[offset + len(resume_sentences):]
+
+    requirement_matches = compute_requirement_matches(
+        resume_sentences=resume_sentences,
+        requirements=requirements,
+        resume_embeddings=resume_embeddings,
+        requirement_embeddings=requirement_embeddings,
+        extracted_skills=application.extracted_skills,
+        resume_text=resume_text,
+    )
 
     return {
         "match_score": round(match_score, 4),
         "skill_gap": skill_gap,
+        "requirement_matches": requirement_matches,
     }

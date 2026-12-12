@@ -155,6 +155,7 @@ async def get_job_applications(
                 extracted_skills=app_.extracted_skills,
                 match_score=app_.match_score,
                 skill_gap=app_.skill_gap,
+                requirement_matches=app_.requirement_matches or [],
                 status=app_.status,
                 created_at=app_.created_at,
                 candidate_name=app_.candidate.full_name if app_.candidate else None,

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import api from '../../api/client'
 import ScoreBadge from '../../components/ScoreBadge'
+import ScoreExplanation from '../../components/ScoreExplanation'
 
 export default function MyApplications() {
   const [apps, setApps] = useState([])
@@ -25,6 +26,7 @@ export default function MyApplications() {
             <div className="tags">
               {(a.extracted_skills || []).map((s) => <span key={s} className="tag">{s}</span>)}
             </div>
+            <ScoreExplanation matches={a.requirement_matches} />
           </article>
         ))}
         {apps.length === 0 && <p className="muted">No applications yet.</p>}

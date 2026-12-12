@@ -16,6 +16,7 @@ from app.schemas.application import (
     ApplicationDetailResponse,
     ApplicationListResponse,
     RecruiterApplicationResponse,
+    RequirementMatch,
 )
 from app.schemas.resume import ResumeParseResponse, MatchScoreResponse
 
@@ -39,6 +40,7 @@ __all__ = [
     "ApplicationDetailResponse",
     "ApplicationListResponse",
     "RecruiterApplicationResponse",
+    "RequirementMatch",
     "ResumeParseResponse",
     "MatchScoreResponse",
 ]

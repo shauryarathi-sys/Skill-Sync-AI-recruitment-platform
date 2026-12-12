@@ -27,3 +27,6 @@ numpy==2.2.1
 
 # File handling
 aiofiles==23.2.0
+
+# Testing (dev / CI)
+pytest==8.3.4

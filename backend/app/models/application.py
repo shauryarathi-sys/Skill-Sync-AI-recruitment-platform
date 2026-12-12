@@ -38,6 +38,7 @@ class Application(Base):
     extracted_skills: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     match_score: Mapped[float | None] = mapped_column(Float, nullable=True, index=True)
     skill_gap: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    requirement_matches: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     status: Mapped[ApplicationStatus] = mapped_column(
         SQLEnum(ApplicationStatus), nullable=False, default=ApplicationStatus.PENDING
     )
