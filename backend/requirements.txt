@@ -1,0 +1,29 @@
+# Web framework
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.19
+
+# Database (async PostgreSQL + ORM)
+sqlalchemy==2.0.36
+asyncpg==0.30.0
+alembic==1.14.0
+
+# Auth / security
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+bcrypt==4.0.1
+
+# Config / validation
+pydantic==2.10.3
+pydantic-settings==2.7.0
+email-validator==2.1.0
+
+# AI / NLP
+sentence-transformers==3.3.1
+spacy==3.8.2
+PyMuPDF==1.24.14
+pdfplumber==0.11.4
+numpy==2.2.1
+
+# File handling
+aiofiles==23.2.0
