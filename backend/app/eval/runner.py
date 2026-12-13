@@ -22,6 +22,7 @@ from app.services.match_scorer import (
     compute_requirement_matches,
     compute_skill_gap,
     get_model,
+    requirement_embedding_text,
     split_into_sentences,
 )
 from app.services.resume_parser import extract_skills_spacy
@@ -36,7 +37,12 @@ def score_pair(model, candidate: Dict, job: Dict) -> Dict:
     resume_sentences = split_into_sentences(resume_text)
     requirements = build_requirements(job["description"], job["required_skills"])
 
-    texts = [resume_text, job_text] + resume_sentences + [r["text"] for r in requirements]
+    # Mirror production exactly: skills embed in context ("Experience with X")
+    texts = (
+        [resume_text, job_text]
+        + resume_sentences
+        + [requirement_embedding_text(r) for r in requirements]
+    )
     embeddings = model.encode(texts, convert_to_numpy=True, normalize_embeddings=True)
 
     match_score = max(0.0, min(1.0, compute_cosine_similarity(embeddings[0], embeddings[1])))

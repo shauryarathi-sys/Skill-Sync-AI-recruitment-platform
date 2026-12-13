@@ -58,6 +58,40 @@ def _truncate(text: str, max_len: int) -> str:
     return cut if cut else text[:max_len]
 
 
+def _contains_term(text: str, term: str) -> bool:
+    """
+    True when `term` appears in `text` as a standalone token/phrase.
+    Uses alphanumeric lookarounds instead of \\b so terms ending in
+    symbols (e.g. "C++") still match correctly.
+    """
+    term = (term or "").strip().lower()
+    if not term:
+        return False
+    pattern = r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])"
+    return re.search(pattern, (text or "").lower()) is not None
+
+
+# Common-spelling variants so evidence search finds "Postgres" in a resume
+# when the job asks for "PostgreSQL" (extraction already normalises these,
+# but the raw sentence still contains the original spelling).
+_SKILL_ALIASES = {
+    "postgresql": ["postgres"],
+    "postgres": ["postgresql"],
+    "node.js": ["nodejs"],
+    "next.js": ["nextjs"],
+    "vue.js": ["vuejs"],
+    "kubernetes": ["k8s"],
+    "rest api": ["restful api", "rest apis"],
+}
+
+
+def _contains_any_term(text: str, term: str) -> bool:
+    """_contains_term for the term itself plus its known spelling variants."""
+    term = (term or "").strip().lower()
+    variants = [term] + _SKILL_ALIASES.get(term, [])
+    return any(_contains_term(text, variant) for variant in variants)
+
+
 def split_into_sentences(text: str, min_len: int = MIN_SENTENCE_LEN,
                          max_len: int = MAX_SENTENCE_LEN) -> List[str]:
     """
@@ -83,10 +117,20 @@ def split_into_sentences(text: str, min_len: int = MIN_SENTENCE_LEN,
         for part in parts:
             part = part.strip(" \t-–—*")
             if len(part) > 240:
-                # Long packed segment (often a skills block): split on ';'
+                # Long packed segment (often a header/skill block): split on
+                # ';' first, then on commas if a piece is still very long.
+                # This stops one giant header blob from becoming a single
+                # "sentence" that can out-embed real evidence sentences.
                 for sub in part.split(";"):
                     sub = sub.strip()
-                    if sub:
+                    if not sub:
+                        continue
+                    if len(sub) > 240:
+                        for piece in sub.split(","):
+                            piece = piece.strip()
+                            if piece:
+                                chunks.append(piece)
+                    else:
                         chunks.append(sub)
             elif part:
                 chunks.append(part)
@@ -133,6 +177,21 @@ def build_requirements(description: str, required_skills: Sequence[str]) -> List
     return requirements
 
 
+def requirement_embedding_text(requirement: Dict) -> str:
+    """
+    Text actually embedded for a requirement.
+
+    A lone skill word ("Python") embeds poorly against full resume
+    sentences, so skills are embedded in context ("Experience with
+    Python"). Display text stays the bare skill name; only the
+    embedding input changes. Description sentences embed as-is.
+    """
+    text = (requirement.get("text") or "").strip()
+    if requirement.get("source") == "required_skill" and text:
+        return f"Experience with {text}"
+    return text
+
+
 def _normalize_rows(matrix: np.ndarray) -> np.ndarray:
     if matrix.size == 0:
         return matrix
@@ -158,6 +217,11 @@ def compute_requirement_matches(
     in the extracted skills / resume text, even if the embedding
     similarity of a one-word skill against a long sentence is modest.
 
+    Evidence selection for required skills prefers sentences that
+    actually contain the skill term (closest such sentence wins), so the
+    quoted evidence names the skill instead of an unrelated header chunk
+    that merely embedded nearby.
+
     Returns dicts: {requirement, source, resume_excerpt, similarity, status}
     where status is "matched" or "gap" and resume_excerpt is None for gaps.
     """
@@ -168,7 +232,7 @@ def compute_requirement_matches(
         s = skill.lower().strip()
         if s in extracted_lower:
             return True
-        return re.search(r"\b" + re.escape(s) + r"\b", resume_lower) is not None
+        return _contains_term(resume_lower, s)
 
     has_embeddings = (
         resume_embeddings is not None
@@ -180,24 +244,35 @@ def compute_requirement_matches(
     )
 
     matches: List[Dict] = []
+    similarity_matrix = None
     if has_embeddings:
         resume_matrix = _normalize_rows(np.asarray(resume_embeddings, dtype=float))
         req_matrix = _normalize_rows(np.asarray(requirement_embeddings, dtype=float))
         # (num_requirements x num_resume_sentences) cosine similarities
         similarity_matrix = req_matrix @ resume_matrix.T
-        best_indexes = np.argmax(similarity_matrix, axis=1)
-        best_sims = similarity_matrix[np.arange(len(requirements)), best_indexes]
-    else:
-        best_indexes = []
-        best_sims = []
 
     for i, req in enumerate(requirements):
+        best_sentence = None
+        similarity = 0.0
+
         if has_embeddings:
-            similarity = float(max(-1.0, min(1.0, best_sims[i])))
-            best_sentence = resume_sentences[int(best_indexes[i])]
-        else:
-            similarity = 0.0
-            best_sentence = None
+            row = similarity_matrix[i]
+            chosen_idx = int(np.argmax(row))
+            if req.get("source") == "required_skill":
+                containing = [
+                    idx for idx, sentence in enumerate(resume_sentences)
+                    if _contains_any_term(sentence, req["text"])
+                ]
+                if containing:
+                    chosen_idx = max(containing, key=lambda idx: row[idx])
+            similarity = float(max(-1.0, min(1.0, row[chosen_idx])))
+            best_sentence = resume_sentences[chosen_idx]
+        elif req.get("source") == "required_skill":
+            # No embeddings available: fall back to a sentence naming the skill.
+            for sentence in resume_sentences:
+                if _contains_any_term(sentence, req["text"]):
+                    best_sentence = sentence
+                    break
 
         matched = similarity >= threshold
         if req.get("source") == "required_skill" and skill_present(req["text"]):
@@ -254,7 +329,7 @@ async def compute_match_score(application_id: str, db: AsyncSession) -> Dict:
     texts_to_encode = (
         [resume_text, job_text]
         + list(resume_sentences)
-        + [r["text"] for r in requirements]
+        + [requirement_embedding_text(r) for r in requirements]
     )
 
     def encode_texts():

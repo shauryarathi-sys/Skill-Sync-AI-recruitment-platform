@@ -1,8 +1,10 @@
-# MatchHire AI — AI-Powered Recruitment Platform
+# SkillSync — AI-Powered Recruitment Platform
+
+[![CI](https://github.com/shauryarathi-sys/Skill-Sync-AI-recruitment-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/shauryarathi-sys/Skill-Sync-AI-recruitment-platform/actions/workflows/ci.yml)
 
 Semantic resume-to-job matching: upload a PDF resume and get an AI match score
-against a job description — based on **meaning** (sentence embeddings), not
-keyword counting.
+plus evidence-quoted requirement breakdowns against a job description — based on
+**meaning** (sentence embeddings), not keyword counting.
 
 ## The Problem
 
@@ -14,26 +16,39 @@ unqualified candidates who stuff buzzwords.
 ## What It Does
 
 - **Candidates** browse jobs, upload a PDF resume, and apply. The system
-  parses the resume (PyMuPDF), extracts skills (spaCy), and stores them.
-- **Semantic scoring** — `sentence-transformers` (`all-MiniLM-L6-v2`) embeds
-  the resume and the job description; cosine similarity becomes the match
-  score (0–100%). A skill-gap list (required skills not found in the resume)
-  is stored alongside.
-- **Recruiters** post jobs and instantly see applicants **ranked by match
-  score**, with extracted skills and missing skills per candidate. Status
-  workflow: pending → reviewed → shortlisted → rejected / hired.
+  parses the resume (PyMuPDF), extracts skills via NLP (spaCy), and computes an
+  explainable semantic match score.
+- **Explainable AI Matching** — sentence embeddings (`sentence-transformers` / `all-MiniLM-L6-v2`)
+  map each job requirement to the exact evidence sentence in the candidate's resume,
+  quoting the matching experience alongside match similarity percentages.
+- **Recruiters** post jobs and instantly see applicants **ranked by match score**,
+  with extracted skills, missing skills, and evidence-quoted requirement breakdowns per candidate.
+  Status workflow: pending → reviewed → shortlisted → rejected / hired.
 - **Admins** get platform stats and user/job oversight.
-- **Auth** — JWT access + refresh tokens with role-based access control
-  (candidate / recruiter / admin).
+- **Auth** — JWT access + refresh tokens with role-based access control (candidate / recruiter / admin).
+
+## Benchmark Evaluation Results
+
+We evaluate our semantic matcher against a human-labelled benchmark dataset
+(6 candidate resumes × 3 distinct roles):
+
+| Metric | Result | Target |
+|---|---|---|
+| **Mean Spearman Rank Correlation ($\rho$)** | **0.8989** | > 0.80 |
+| **Mean Pairwise Ranking Accuracy** | **100.0%** (31/31 pairs) | > 90% |
+| **Evaluated Roles** | 3 (Backend, Frontend, Data Analyst) | — |
+
+*To reproduce locally:* `docker compose exec backend python -m app.eval.runner`
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
 | Backend | FastAPI, Python 3.12 |
-| Database | PostgreSQL 16 (SQLAlchemy 2.0 async + Alembic) |
-| AI/NLP | sentence-transformers, spaCy, PyMuPDF |
-| Frontend | React 18 + Vite, React Router |
+| Database | PostgreSQL 16 (SQLAlchemy 2.0 async + Alembic migrations) |
+| AI/NLP | sentence-transformers (`all-MiniLM-L6-v2`), spaCy (`en_core_web_sm`), PyMuPDF |
+| Frontend | React 18 + Vite, React Router, Axios |
+| Testing & CI | pytest, GitHub Actions |
 | Auth | JWT + bcrypt, RBAC |
 | Infra | Docker Compose |
 
@@ -41,10 +56,10 @@ unqualified candidates who stuff buzzwords.
 
 ```bash
 # Option A — Docker (recommended)
-docker compose up --build
+docker compose up -d --build
 # Frontend: http://localhost:5173   API docs: http://localhost:8000/docs
 
-# Option B — manual
+# Option B — manual local setup
 docker run -d --name pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=recruitment -p 5432:5432 postgres:16-alpine
 
 cd backend
@@ -60,26 +75,27 @@ npm install && npm run dev
 
 ## Try the Core Flow
 
-1. Register a **recruiter**, post a job (e.g. “Backend Engineer — FastAPI,
-   PostgreSQL, Docker”).
-2. Register a **candidate**, apply with a PDF resume mentioning those skills
-   (phrased naturally — semantic matching handles paraphrases).
-3. Open the job as the recruiter: applicants appear ranked by % match, with
-   their extracted skills and any missing skills.
+1. Register a **recruiter**, post a job (e.g. “Backend Engineer — FastAPI, PostgreSQL, Docker”).
+2. Register a **candidate**, apply with a PDF resume mentioning those skills.
+3. Open the job as the recruiter: applicants appear ranked by % match, with their extracted skills, missing skills, and a expandable **“Why this score?”** evidence quote breakdown.
 
 ## Project Structure
 
 ```
-backend/    FastAPI app (api, core, models, schemas, services, tests, alembic)
-frontend/   React SPA (pages per role, AuthContext, axios client with refresh)
+.github/
+  workflows/ci.yml   # GitHub Actions CI workflow
+backend/
+  app/
+    api/v1/          # Auth, Jobs, Applications, Admin endpoints
+    core/            # Config, Database engine, Security (JWT/RBAC)
+    eval/            # Benchmark dataset, ranking metrics, eval runner
+    models/          # SQLAlchemy async models
+    schemas/         # Pydantic v2 schemas
+    services/        # PyMuPDF text extraction, spaCy NLP skills, SBERT matcher
+    main.py          # FastAPI app entry point
+  alembic/           # Database migration scripts
+  tests/             # Pytest unit & evaluation metrics tests
+frontend/            # React SPA (Role-guarded routes, AuthContext, Axios client)
 docker-compose.yml
-CLAUDE.md   Architecture, schema, API reference, and roadmap
+CLAUDE.md            # Architecture specs and developer notes
 ```
-
-## Roadmap
-
-- **Tier 1 (MVP)** — auth/RBAC, jobs, applications, PDF parsing, semantic
-  scoring, ranked recruiter dashboard, admin view. ✅
-- **Tier 2 (stretch, after Tier 1 is verified)** — candidate-facing match
-  insight before applying, real-time notifications, visual skill-gap UI,
-  background scoring worker, CI/CD.
